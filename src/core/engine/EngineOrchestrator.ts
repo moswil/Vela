@@ -1819,7 +1819,29 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
                 viewBar = this.barTransform.next(bar, this.bars[this.bars.length - 1]);
                 this.bars.push(viewBar);
             }
-        } else return;
+        } else {
+            // Reconcile a late finalized push for the immediately preceding bar
+            // (bar[len - 2]) after a new forming bar (bar[len - 1]) already opened.
+            const prev = this.rawBars[this.rawBars.length - 2];
+            if (!prev || !isSameBar(prev, bar)) return;
+            this.rawBars[this.rawBars.length - 2] = bar;
+            this.barCause = 'tick';
+            if (this.barTransform) {
+                const prevView = this.barTransform.next(bar, this.bars[this.bars.length - 3]);
+                this.bars[this.bars.length - 2] = prevView;
+                this.bars[this.bars.length - 1] = this.barTransform.next(
+                    last,
+                    prevView,
+                );
+            }
+            this.renderer.setBars(this.bars, {
+                preserveView: true,
+                variableDuration: isVariableDurationTimeframe(this.config.market.timeframe ?? ''),
+            });
+            this.events.emit('bar', bar);
+            if (notify) this.notifySessionsBars(this.historyState === 'backfill' ? 'backfill' : undefined);
+            return;
+        }
 
         this.renderer.updateBar(viewBar);
         this.events.emit('bar', bar);
