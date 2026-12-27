@@ -193,8 +193,18 @@ export function favoriteTimeframeChips(favorites: readonly string[]): string[] {
 export function timeframeLabel(value: string, i18n?: Translator | null): string {
     const parsed = parseTimeframe(value, i18n);
     if (!parsed.valid) return value;
-    if (parsed.unit === 'T') return parsed.short!;
-    // Prefer the largest unit that divides evenly (60 → 1h, 240 → 4h, 1440 → 1D).
+    // Preserve explicit calendar/session-anchored unit labels so 7D displays as
+    // "7D" (not "1W"), 14D as "14D" (not "2W"), 30D as "30D" (not "1M"), etc.
+    if (
+        parsed.unit === 'T' ||
+        parsed.unit === 'D' ||
+        parsed.unit === 'W' ||
+        parsed.unit === 'M' ||
+        parsed.unit === 'Y'
+    ) {
+        return parsed.short!;
+    }
+    // Prefer the largest unit that divides evenly for bare intraday minutes (60 → 1h, 240 → 4h).
     const ms = parsed.ms!;
     const order: TimeUnitKey[] = ['Y', 'M', 'W', 'D', 'H', 'MIN', 'S'];
     for (const key of order) {
