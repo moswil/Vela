@@ -72,12 +72,16 @@ const UNIT_MINUTES: Record<Exclude<TimeUnitKey, 'S'>, number> = {
     Y: 525_600,
 };
 
-/** The canonical timeframe string the chart consumes. Every unit from minutes up collapses
- *  to BARE MINUTES — the one form providers and the core read identically (a provider's
- *  interval table knows `M`, not every `NM` count). Seconds pass through as `NS`, ticks as `NT`. */
+/** The canonical timeframe string the chart consumes.
+ *  - Intraday units (`MIN`, `H`) collapse to bare minutes for backwards compatibility.
+ *  - Calendar/session-anchored units (`D`, `W`, `M`, `Y`) preserve their explicit unit
+ *    letter so distinct multi-day/week/month anchors never collide (e.g. `7D` != `1W`,
+ *    `14D` != `2W`, `30D` != `1M`, `365D` != `1Y`).
+ *  - Seconds pass through as `NS`, ticks as `NT`. */
 function canonicalFor(key: UnitKey, count: number): string {
     if (key === 'T') return `${count}T`;
     if (key === 'S') return `${count}S`;
+    if (key === 'D' || key === 'W' || key === 'M' || key === 'Y') return `${count}${key}`;
     return `${count * UNIT_MINUTES[key]}`;
 }
 
